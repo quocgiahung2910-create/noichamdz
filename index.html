@@ -20,7 +20,7 @@ label{display:block;font-weight:650;margin:12px 0 5px}input{width:100%;padding:1
 #board{display:block;touch-action:manipulation;max-width:100%;height:auto}
 .controls{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:12px}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid #edf0f5}th{color:var(--muted);font-size:13px}
-.small{font-size:13px;color:var(--muted)}.pill{display:inline-block;padding:4px 9px;border-radius:99px;background:#eef0ff;color:#4545a6;font-size:12px;font-weight:700}
+.small{font-size:13px;color:var(--muted)}.online-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#16a34a}.offline-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#dc2626}.search-result{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px}.pill{display:inline-block;padding:4px 9px;border-radius:99px;background:#eef0ff;color:#4545a6;font-size:12px;font-weight:700}
 @media(max-width:720px){.grid2{grid-template-columns:1fr}.scoreboard{grid-template-columns:1fr 70px 1fr}.player strong{font-size:14px}.panel{padding:13px}header{padding:13px}}
 </style>
 </head>
@@ -43,8 +43,15 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;bord
 <section id="homeScreen" class="hidden">
   <div class="panel topbar"><div><strong id="welcome"></strong><div class="small">Điểm hiện tại: <b id="homePoints">0</b></div></div><div class="spacer"></div><button class="secondary" id="renameBtn">Đổi tên</button><button class="danger" id="logoutBtn">Đăng xuất</button></div>
   <div class="grid2">
-    <div class="panel"><h2>🎮 Bắt đầu trận</h2><p class="note">Chọn cách chơi bạn muốn.</p><div class="mode"><button id="vsAi">Chơi với máy</button><button id="local2">Chơi với bạn trên cùng máy</button></div><p class="small" style="margin-top:13px">Chế độ trực tuyến qua Internet cần máy chủ riêng; bản này chưa có máy chủ nên chưa thể kết nối hai máy ở xa.</p></div>
-    <div class="panel"><h2>🏆 Ranking</h2><div id="ranking"></div></div>
+    <div class="panel"><h2>🎮 Bắt đầu trận</h2><p class="note">Chọn cách chơi bạn muốn.</p><div class="mode"><button id="vsAi">Chơi với máy</button><button id="local2">Chơi với bạn trên cùng máy</button></div><p class="small" style="margin-top:13px">Chế độ trực tuyến qua Internet cần máy chủ riêng; bản này chưa có máy chủ nên chưa thể kết nối hai máy ở xa.</p>
+      <h3>🎁 Nhập mã quà tặng</h3><div class="topbar"><input id="giftCode" placeholder="Nhập mã code..." maxlength="30" style="flex:1;min-width:130px"><button id="redeemBtn">Đổi mã</button></div><div id="giftMessage" class="note" style="margin-top:8px" aria-live="polite">Mỗi tài khoản chỉ đổi mã này một lần.</div>
+    </div>
+    <div class="panel"><h2>🏆 Ranking</h2>
+      <p class="small">🟢 Online · 🔴 Offline (trạng thái trên cùng trình duyệt)</p>
+      <label for="playerSearch">🔎 Tìm người chơi</label>
+      <div class="topbar"><input id="playerSearch" placeholder="Nhập tên người chơi..." maxlength="30" style="flex:1;min-width:130px"><button id="searchPlayerBtn">Tìm</button></div>
+      <div id="searchResult" aria-live="polite"></div>
+      <div id="ranking"></div></div>
   </div>
 </section>
 
@@ -85,12 +92,26 @@ if(!/^[a-zA-Z0-9_]{3,20}$/.test(u))return $('authError').textContent='Tên đăn
 if(p.length<4)return $('authError').textContent='Mật khẩu cần ít nhất 4 ký tự.';
 if(authMode==='register'){if(accounts[u])return $('authError').textContent='Tên đăng nhập đã tồn tại.';accounts[u]={password:p,name:n,points:0};save();login(u)}
 else{if(!accounts[u]||accounts[u].password!==p)return $('authError').textContent='Tên đăng nhập hoặc mật khẩu không đúng.';login(u)}};
-function login(u){current=u;localStorage.setItem(SESSION,u);renderHome()}
+function login(u){current=u;localStorage.setItem(SESSION,u);startPresence();renderHome()}
 function renderHome(){if(!current||!accounts[current])return;let a=accounts[current];$('headerUser').classList.remove('hidden');$('headerUser').textContent='👤 '+a.name+' · '+a.points+' điểm';$('welcome').textContent='Xin chào, '+a.name+'!';$('homePoints').textContent=a.points;renderRanking();show('homeScreen')}
-function renderRanking(){let arr=Object.entries(accounts).sort((a,b)=>b[1].points-a[1].points||a[1].name.localeCompare(b[1].name));if(!arr.length){$('ranking').innerHTML='<p class="note">Chưa có người chơi.</p>';return}$('ranking').innerHTML='<table><thead><tr><th>Hạng</th><th>Người chơi</th><th>Điểm</th></tr></thead><tbody>'+arr.slice(0,20).map(([u,a],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(a.name)}${u===current?' <span class="pill">Bạn</span>':''}</td><td><b>${a.points}</b></td></tr>`).join('')+'</tbody></table>'}
+const PRESENCE_KEY='noiChamPresence_v1';
+let presenceTimer=null;
+function readPresence(){try{return JSON.parse(localStorage.getItem(PRESENCE_KEY)||'{}')}catch(e){return {}}}
+function updatePresence(){if(!current)return;let p=readPresence();p[current]=Date.now();localStorage.setItem(PRESENCE_KEY,JSON.stringify(p))}
+function isOnline(u){let p=readPresence();return !!p[u]&&Date.now()-p[u]<15000}
+function startPresence(){clearInterval(presenceTimer);updatePresence();presenceTimer=setInterval(()=>{updatePresence();if($('homeScreen')&&!$('homeScreen').classList.contains('hidden'))renderRanking()},5000)}
+function stopPresence(){clearInterval(presenceTimer);let p=readPresence();delete p[current];localStorage.setItem(PRESENCE_KEY,JSON.stringify(p))}
+function renderRanking(){let arr=Object.entries(accounts).sort((a,b)=>b[1].points-a[1].points||a[1].name.localeCompare(b[1].name));if(!arr.length){$('ranking').innerHTML='<p class="note">Chưa có người chơi.</p>';return}$('ranking').innerHTML='<table><thead><tr><th>Hạng</th><th>Người chơi</th><th>Trạng thái</th><th>Điểm</th></tr></thead><tbody>'+arr.slice(0,20).map(([u,a],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(a.name)}${u===current?' <span class="pill">Bạn</span>':''}</td><td><span class="${isOnline(u)?'online-dot':'offline-dot'}"></span>${isOnline(u)?'Online':'Offline'}</td><td><b>${a.points}</b></td></tr>`).join('')+'</tbody></table>'}
+function searchPlayer(){let q=$('playerSearch').value.trim().toLocaleLowerCase('vi');if(!q){$('searchResult').innerHTML='<div class="search-result">Hãy nhập tên người chơi cần tìm.</div>';return}let found=Object.entries(accounts).find(([u,a])=>u.toLocaleLowerCase('vi')===q||a.name.toLocaleLowerCase('vi')===q);if(!found){$('searchResult').innerHTML='<div class="search-result" style="color:#b42318">Không tìm thấy người chơi này!</div>';return}let [u,a]=found;$('searchResult').innerHTML=`<div class="search-result"><b>${escapeHtml(a.name)}</b><br><span class="${isOnline(u)?'online-dot':'offline-dot'}"></span>${isOnline(u)?'Online':'Offline'} · ${a.points} điểm</div>`}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('logoutBtn').onclick=()=>{localStorage.removeItem(SESSION);current=null;$('headerUser').classList.add('hidden');setAuth('login');show('authScreen')};
+$('logoutBtn').onclick=()=>{stopPresence();localStorage.removeItem(SESSION);current=null;$('headerUser').classList.add('hidden');setAuth('login');show('authScreen')};
 $('renameBtn').onclick=()=>{let a=accounts[current];if(a.points<=200)return alert('Bạn cần trên 200 điểm mới được đổi tên.');let n=prompt('Nhập tên hiển thị mới:',a.name);if(n&&n.trim()){a.name=n.trim().slice(0,20);save();renderHome()}};
+$('redeemBtn').onclick=()=>{let code=$('giftCode').value.trim().toLowerCase();let a=accounts[current];let rewards={abodz:100,adminbobeo:1000000};if(!code){$('giftMessage').textContent='Bạn hãy nhập mã trước nhé.';return}if(!Object.prototype.hasOwnProperty.call(rewards,code)){$('giftMessage').textContent='Mã không hợp lệ.';return}if(!a.usedCodes)a.usedCodes=[];if(a.usedCodes.includes(code)){$('giftMessage').textContent='Tài khoản này đã sử dụng mã '+code+' rồi.';return}a.usedCodes.push(code);a.points+=rewards[code];save();$('giftCode').value='';$('giftMessage').textContent='🎉 Đổi mã thành công! Bạn nhận được '+rewards[code].toLocaleString('vi-VN')+' điểm.';renderHome()};
+$('giftCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('redeemBtn').click()});
+$('searchPlayerBtn').onclick=searchPlayer;
+$('playerSearch').addEventListener('keydown',e=>{if(e.key==='Enter')searchPlayer()});
+window.addEventListener('storage',e=>{if(e.key===PRESENCE_KEY&&$('homeScreen')&&!$('homeScreen').classList.contains('hidden'))renderRanking()});
+window.addEventListener('beforeunload',()=>{if(current){let p=readPresence();delete p[current];localStorage.setItem(PRESENCE_KEY,JSON.stringify(p))}});
 $('vsAi').onclick=()=>startGame('ai');$('local2').onclick=()=>startGame('local');
 $('backHome').onclick=()=>{clearTimeout(aiTimer);renderHome()};
 $('newGame').onclick=()=>startGame(mode);
@@ -123,6 +144,6 @@ ctx.fillStyle='#263149';for(let r=0;r<9;r++)for(let c=0;c<9;c++){ctx.beginPath()
 canvas.addEventListener('click',ev=>{if(finished||!rolled||(mode==='ai'&&turn===1))return;let rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left)*canvas.width/rect.width,y=(ev.clientY-rect.top)*canvas.height/rect.height;let e=null;let col=Math.floor((x-MARGIN)/CELL),row=Math.floor((y-MARGIN)/CELL);let nearRow=Math.round((y-MARGIN)/CELL),nearCol=Math.round((x-MARGIN)/CELL);let distH=Math.abs(y-(MARGIN+nearRow*CELL)),distV=Math.abs(x-(MARGIN+nearCol*CELL));if(nearRow>=0&&nearRow<9&&col>=0&&col<8&&distH<19)e={t:'h',r:nearRow,c:col};else if(row>=0&&row<8&&nearCol>=0&&nearCol<9&&distV<19)e={t:'v',r:row,c:nearCol};if(e){let arr=e.t==='h'?hEdges:vEdges;if(!arr[e.r][e.c])applyMove(e)}});
 $('bgUpload').onchange=e=>{let f=e.target.files[0];if(!f)return;if(bgUrl)URL.revokeObjectURL(bgUrl);bgUrl=URL.createObjectURL(f);$('boardWrap').style.backgroundImage=`url("${bgUrl}")`};
 $('clearBg').onclick=()=>{$('boardWrap').style.backgroundImage='none';$('bgUpload').value='';if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=null}};
-let saved=localStorage.getItem(SESSION);if(saved&&accounts[saved]){current=saved;renderHome()}else show('authScreen');
+let saved=localStorage.getItem(SESSION);if(saved&&accounts[saved]){current=saved;startPresence();renderHome()}else show('authScreen');
 </script>
 </body></html>
