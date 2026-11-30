@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nối Chấm - Dots & Boxes</title>
+<style>
+:root{--bg:#f3f5f9;--card:#fff;--ink:#172033;--muted:#667085;--red:#e5484d;--blue:#2878d0;--line:#d6dce7;--accent:#5b5bd6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif}
+header{background:#172033;color:white;padding:15px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}button,input,select{font:inherit}button{border:0;border-radius:10px;padding:10px 15px;background:var(--accent);color:white;font-weight:650;cursor:pointer}button:hover{filter:brightness(1.07)}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#e9ecf5;color:#263149}.danger{background:#b8323b}.hidden{display:none!important}
+main{max-width:1120px;margin:22px auto;padding:0 16px}.panel{background:var(--card);border:1px solid #e3e7ef;border-radius:16px;padding:18px;box-shadow:0 5px 22px #1720330a;margin-bottom:16px}
+.auth{max-width:440px;margin:42px auto}.tabs{display:flex;gap:8px;margin-bottom:15px}.tabs button{flex:1}.tabs .active{background:#252b49}
+label{display:block;font-weight:650;margin:12px 0 5px}input{width:100%;padding:11px;border:1px solid #cfd5e1;border-radius:9px;background:white;color:#172033}
+.note{color:var(--muted);font-size:13px}.error{color:#b42318;margin-top:10px;min-height:20px}.topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.topbar .spacer{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.mode{display:flex;gap:10px;flex-wrap:wrap}.mode button{flex:1;min-width:170px}
+.scoreboard{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center}.player{padding:12px;border-radius:12px;background:#f4f6fb}.player.red{border:2px solid #f1a2a5}.player.blue{border:2px solid #9bc5f0}.player strong{display:block;font-size:17px}.player span{font-size:13px;color:var(--muted)}.dice{font-size:24px;font-weight:800;min-width:80px}
+.status{text-align:center;font-weight:750;margin:14px 0;color:#29324a;min-height:25px}
+.board-wrap{display:flex;justify-content:center;overflow:auto;padding:10px;background:#fff;border-radius:12px;background-size:cover;background-position:center;min-height:360px}
+#board{display:block;touch-action:manipulation;max-width:100%;height:auto}
+.controls{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid #edf0f5}th{color:var(--muted);font-size:13px}
+.small{font-size:13px;color:var(--muted)}.pill{display:inline-block;padding:4px 9px;border-radius:99px;background:#eef0ff;color:#4545a6;font-size:12px;font-weight:700}
+@media(max-width:720px){.grid2{grid-template-columns:1fr}.scoreboard{grid-template-columns:1fr 70px 1fr}.player strong{font-size:14px}.panel{padding:13px}header{padding:13px}}
+</style>
+</head>
+<body>
+<header><h1>🔴 NỐI CHẤM <span style="font-size:13px;color:#c9d0e0;font-weight:500">Dots & Boxes</span></h1><div id="headerUser" class="hidden"></div></header>
+<main>
+<section id="authScreen" class="panel auth">
+  <h2 style="margin-top:0">Chào mừng bạn!</h2>
+  <div class="tabs"><button id="loginTab" class="active" type="button">Đăng nhập</button><button id="registerTab" class="secondary" type="button">Tạo tài khoản</button></div>
+  <form id="authForm">
+    <label for="username">Tên đăng nhập</label><input id="username" autocomplete="username" required maxlength="20" placeholder="Ví dụ: hung123">
+    <label for="password">Mật khẩu</label><input id="password" type="password" autocomplete="current-password" required minlength="4" placeholder="Ít nhất 4 ký tự">
+    <div id="displayNameWrap" class="hidden"><label for="displayName">Tên hiển thị trong game</label><input id="displayName" maxlength="20" placeholder="Tên của bạn"></div>
+    <button id="authSubmit" style="width:100%;margin-top:16px" type="submit">Đăng nhập</button>
+    <div id="authError" class="error"></div>
+  </form>
+  <p class="note">Bản thử nghiệm lưu tài khoản trên trình duyệt và thiết bị này. Không dùng mật khẩu quan trọng.</p>
+</section>
+
+<section id="homeScreen" class="hidden">
+  <div class="panel topbar"><div><strong id="welcome"></strong><div class="small">Điểm hiện tại: <b id="homePoints">0</b></div></div><div class="spacer"></div><button class="secondary" id="renameBtn">Đổi tên</button><button class="danger" id="logoutBtn">Đăng xuất</button></div>
+  <div class="grid2">
+    <div class="panel"><h2>🎮 Bắt đầu trận</h2><p class="note">Chọn cách chơi bạn muốn.</p><div class="mode"><button id="vsAi">Chơi với máy</button><button id="local2">Chơi với bạn trên cùng máy</button></div><p class="small" style="margin-top:13px">Chế độ trực tuyến qua Internet cần máy chủ riêng; bản này chưa có máy chủ nên chưa thể kết nối hai máy ở xa.</p></div>
+    <div class="panel"><h2>🏆 Ranking</h2><div id="ranking"></div></div>
+  </div>
+</section>
+
+<section id="gameScreen" class="hidden">
+  <div class="panel">
+    <div class="topbar"><button class="secondary" id="backHome">← Trang chủ</button><div class="spacer"></div><label style="margin:0;display:flex;align-items:center;gap:8px;font-size:13px">Ảnh nền <input id="bgUpload" type="file" accept="image/*" style="width:190px;padding:5px"></label><button class="secondary" id="clearBg">Nền trắng</button></div>
+  </div>
+  <div class="panel">
+    <div class="scoreboard">
+      <div class="player red"><strong id="p1name">Bạn</strong><span id="p1score">0 ô</span></div>
+      <div class="dice" id="dice">🎲</div>
+      <div class="player blue"><strong id="p2name">Máy</strong><span id="p2score">0 ô</span></div>
+    </div>
+    <div class="status" id="status">Đang chuẩn bị...</div>
+    <div class="board-wrap" id="boardWrap"><canvas id="board" width="640" height="640"></canvas></div>
+    <div class="controls"><button id="rollBtn">🎲 Tung xúc xắc</button><button class="secondary" id="newGame">Chơi lại</button></div>
+    <p class="small" style="text-align:center;margin-bottom:0">Chạm hoặc nhấp vào vị trí giữa hai chấm để nối đường. Đỏ = X, xanh = O. Tạo được ô thì được đi tiếp.</p>
+  </div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='noiChamAccounts_v1', SESSION='noiChamSession_v1';
+let accounts=JSON.parse(localStorage.getItem(KEY)||'{}'), current=null, authMode='login';
+let mode='ai', names=['Bạn','Máy'], turn=0, rolled=false, finished=false;
+const N=9, CELL=68, MARGIN=48, SIZE=MARGIN*2+CELL*8;
+let hEdges=Array.from({length:9},()=>Array(8).fill(0));
+let vEdges=Array.from({length:8},()=>Array(9).fill(0));
+let boxes=Array.from({length:8},()=>Array(8).fill(0));
+let counts=[0,0], bgUrl=null, aiTimer=null;
+const canvas=$('board'),ctx=canvas.getContext('2d');canvas.width=SIZE;canvas.height=SIZE;
+function save(){localStorage.setItem(KEY,JSON.stringify(accounts))}
+function show(id){['authScreen','homeScreen','gameScreen'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
+function setAuth(modeName){authMode=modeName;$('loginTab').classList.toggle('active',authMode==='login');$('registerTab').classList.toggle('active',authMode==='register');$('loginTab').classList.toggle('secondary',authMode!=='login');$('registerTab').classList.toggle('secondary',authMode!=='register');$('displayNameWrap').classList.toggle('hidden',authMode!=='register');$('authSubmit').textContent=authMode==='login'?'Đăng nhập':'Tạo tài khoản';$('authError').textContent=''}
+$('loginTab').onclick=()=>setAuth('login');$('registerTab').onclick=()=>setAuth('register');
+$('authForm').onsubmit=e=>{e.preventDefault();let u=$('username').value.trim(),p=$('password').value,n=$('displayName').value.trim()||u;
+if(!/^[a-zA-Z0-9_]{3,20}$/.test(u))return $('authError').textContent='Tên đăng nhập cần 3–20 ký tự, chỉ gồm chữ, số hoặc _.';
+if(p.length<4)return $('authError').textContent='Mật khẩu cần ít nhất 4 ký tự.';
+if(authMode==='register'){if(accounts[u])return $('authError').textContent='Tên đăng nhập đã tồn tại.';accounts[u]={password:p,name:n,points:0};save();login(u)}
+else{if(!accounts[u]||accounts[u].password!==p)return $('authError').textContent='Tên đăng nhập hoặc mật khẩu không đúng.';login(u)}};
+function login(u){current=u;localStorage.setItem(SESSION,u);renderHome()}
+function renderHome(){if(!current||!accounts[current])return;let a=accounts[current];$('headerUser').classList.remove('hidden');$('headerUser').textContent='👤 '+a.name+' · '+a.points+' điểm';$('welcome').textContent='Xin chào, '+a.name+'!';$('homePoints').textContent=a.points;renderRanking();show('homeScreen')}
+function renderRanking(){let arr=Object.entries(accounts).sort((a,b)=>b[1].points-a[1].points||a[1].name.localeCompare(b[1].name));if(!arr.length){$('ranking').innerHTML='<p class="note">Chưa có người chơi.</p>';return}$('ranking').innerHTML='<table><thead><tr><th>Hạng</th><th>Người chơi</th><th>Điểm</th></tr></thead><tbody>'+arr.slice(0,20).map(([u,a],i)=>`<tr><td>${i+1}</td><td>${escapeHtml(a.name)}${u===current?' <span class="pill">Bạn</span>':''}</td><td><b>${a.points}</b></td></tr>`).join('')+'</tbody></table>'}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('logoutBtn').onclick=()=>{localStorage.removeItem(SESSION);current=null;$('headerUser').classList.add('hidden');setAuth('login');show('authScreen')};
+$('renameBtn').onclick=()=>{let a=accounts[current];if(a.points<=200)return alert('Bạn cần trên 200 điểm mới được đổi tên.');let n=prompt('Nhập tên hiển thị mới:',a.name);if(n&&n.trim()){a.name=n.trim().slice(0,20);save();renderHome()}};
+$('vsAi').onclick=()=>startGame('ai');$('local2').onclick=()=>startGame('local');
+$('backHome').onclick=()=>{clearTimeout(aiTimer);renderHome()};
+$('newGame').onclick=()=>startGame(mode);
+$('rollBtn').onclick=rollDice;
+function startGame(m){mode=m;names=[accounts[current].name,m==='ai'?'Máy tính':(prompt('Tên người chơi thứ hai:','Bạn 2')||'Bạn 2').slice(0,20)];hEdges=Array.from({length:9},()=>Array(8).fill(0));vEdges=Array.from({length:8},()=>Array(9).fill(0));boxes=Array.from({length:8},()=>Array(8).fill(0));counts=[0,0];turn=0;rolled=false;finished=false;$('p1name').textContent=names[0]+' (X)';$('p2name').textContent=names[1]+' (O)';$('p1score').textContent='0 ô';$('p2score').textContent='0 ô';$('dice').textContent='🎲';$('status').textContent='Hai người hãy tung xúc xắc để chọn lượt đi trước.';$('rollBtn').disabled=false;draw();show('gameScreen')}
+function rollDice(){if(rolled||finished)return;let a=1+Math.floor(Math.random()*6),b=1+Math.floor(Math.random()*6);$('dice').textContent=a+' : '+b;if(a===b){$('status').textContent='Hai bên bằng điểm ('+a+'). Tung lại!';return}turn=a>b?0:1;rolled=true;$('rollBtn').disabled=true;$('status').textContent=names[turn]+' tung được số lớn hơn và đi trước!';draw();if(mode==='ai'&&turn===1)scheduleAI()}
+function legalEdges(){let out=[];for(let r=0;r<9;r++)for(let c=0;c<8;c++)if(!hEdges[r][c])out.push({t:'h',r,c});for(let r=0;r<8;r++)for(let c=0;c<9;c++)if(!vEdges[r][c])out.push({t:'v',r,c});return out}
+function boxSides(r,c){return [hEdges[r][c],hEdges[r+1][c],vEdges[r][c],vEdges[r][c+1]]}
+function completes(e){let list=[];if(e.t==='h'){if(e.r>0)list.push([e.r-1,e.c]);if(e.r<8)list.push([e.r,e.c])}else{if(e.c>0)list.push([e.r,e.c-1]);if(e.c<8)list.push([e.r,e.c])}return list.filter(([r,c])=>!boxes[r][c]&&boxSides(r,c).filter(Boolean).length===3)}
+function applyMove(e,byAI=false){if(finished||!rolled)return;let arr=e.t==='h'?hEdges:vEdges;if(arr[e.r][e.c])return;arr[e.r][e.c]=turn+1;let made=completes(e); // after setting edge, find newly completed adjacent boxes
+let candidates=[];if(e.t==='h'){if(e.r>0)candidates.push([e.r-1,e.c]);if(e.r<8)candidates.push([e.r,e.c])}else{if(e.c>0)candidates.push([e.r,e.c-1]);if(e.c<8)candidates.push([e.r,e.c])}
+let got=0;for(let [r,c] of candidates)if(!boxes[r][c]&&boxSides(r,c).every(Boolean)){boxes[r][c]=turn+1;counts[turn]++;got++}
+draw();$('p1score').textContent=counts[0]+' ô';$('p2score').textContent=counts[1]+' ô';
+if(counts[0]+counts[1]===64){endGame();return}
+if(got){$('status').textContent=names[turn]+' tạo được '+got+' ô vuông và được đi tiếp!'}else{turn=1-turn;$('status').textContent='Đến lượt: '+names[turn]}
+if(mode==='ai'&&turn===1)scheduleAI();
+}
+function scheduleAI(){clearTimeout(aiTimer);aiTimer=setTimeout(aiMove,550)}
+function aiMove(){if(finished||mode!=='ai'||!rolled||turn!==1)return;let edges=legalEdges(),chosen=null;
+for(let e of edges){let adjacent=[];if(e.t==='h'){if(e.r>0)adjacent.push([e.r-1,e.c]);if(e.r<8)adjacent.push([e.r,e.c])}else{if(e.c>0)adjacent.push([e.r,e.c-1]);if(e.c<8)adjacent.push([e.r,e.c])}
+if(adjacent.some(([r,c])=>!boxes[r][c]&&boxSides(r,c).filter(Boolean).length===3)){chosen=e;break}}
+if(!chosen){let safe=edges.filter(e=>{let adj=[];if(e.t==='h'){if(e.r>0)adj.push([e.r-1,e.c]);if(e.r<8)adj.push([e.r,e.c])}else{if(e.c>0)adj.push([e.r,e.c-1]);if(e.c<8)adj.push([e.r,e.c])}return adj.every(([r,c])=>boxes[r][c]||boxSides(r,c).filter(Boolean).length<2)});let pool=safe.length?safe:edges;chosen=pool[Math.floor(Math.random()*pool.length)]}
+applyMove(chosen,true)}
+function endGame(){finished=true;$('rollBtn').disabled=true;let msg;if(counts[0]>counts[1]){msg=names[0]+' thắng! +20 điểm.';accounts[current].points+=20}else if(counts[1]>counts[0]){msg=names[1]+' thắng!';if(mode==='ai'&&accounts[current].points>0)accounts[current].points=Math.max(0,accounts[current].points-10);else if(mode==='local'&&accounts[current].points>0)accounts[current].points=Math.max(0,accounts[current].points-10);if(mode==='ai')msg+=' Bạn bị trừ 10 điểm (không thấp hơn 0).'}else{msg='Hai người hòa! Không cộng hoặc trừ điểm.'}save();$('status').textContent='🏁 '+msg+' Tỉ số: '+counts[0]+' – '+counts[1];$('headerUser').textContent='👤 '+accounts[current].name+' · '+accounts[current].points+' điểm';}
+function draw(){ctx.clearRect(0,0,SIZE,SIZE);ctx.fillStyle='rgba(255,255,255,.88)';ctx.fillRect(0,0,SIZE,SIZE);
+for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(boxes[r][c]){ctx.fillStyle=boxes[r][c]===1?'rgba(229,72,77,.20)':'rgba(40,120,208,.20)';ctx.fillRect(MARGIN+c*CELL+5,MARGIN+r*CELL+5,CELL-10,CELL-10);ctx.fillStyle=boxes[r][c]===1?'#d9363e':'#216cbd';ctx.font='bold 34px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(boxes[r][c]===1?'X':'O',MARGIN+c*CELL+CELL/2,MARGIN+r*CELL+CELL/2)}
+for(let r=0;r<9;r++)for(let c=0;c<8;c++)if(hEdges[r][c]){ctx.strokeStyle=hEdges[r][c]===1?'#e5484d':'#2878d0';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(MARGIN+c*CELL,MARGIN+r*CELL);ctx.lineTo(MARGIN+(c+1)*CELL,MARGIN+r*CELL);ctx.stroke()}
+for(let r=0;r<8;r++)for(let c=0;c<9;c++)if(vEdges[r][c]){ctx.strokeStyle=vEdges[r][c]===1?'#e5484d':'#2878d0';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(MARGIN+c*CELL,MARGIN+r*CELL);ctx.lineTo(MARGIN+c*CELL,MARGIN+(r+1)*CELL);ctx.stroke()}
+ctx.fillStyle='#263149';for(let r=0;r<9;r++)for(let c=0;c<9;c++){ctx.beginPath();ctx.arc(MARGIN+c*CELL,MARGIN+r*CELL,5.5,0,Math.PI*2);ctx.fill()}}
+canvas.addEventListener('click',ev=>{if(finished||!rolled||(mode==='ai'&&turn===1))return;let rect=canvas.getBoundingClientRect(),x=(ev.clientX-rect.left)*canvas.width/rect.width,y=(ev.clientY-rect.top)*canvas.height/rect.height;let e=null;let col=Math.floor((x-MARGIN)/CELL),row=Math.floor((y-MARGIN)/CELL);let nearRow=Math.round((y-MARGIN)/CELL),nearCol=Math.round((x-MARGIN)/CELL);let distH=Math.abs(y-(MARGIN+nearRow*CELL)),distV=Math.abs(x-(MARGIN+nearCol*CELL));if(nearRow>=0&&nearRow<9&&col>=0&&col<8&&distH<19)e={t:'h',r:nearRow,c:col};else if(row>=0&&row<8&&nearCol>=0&&nearCol<9&&distV<19)e={t:'v',r:row,c:nearCol};if(e){let arr=e.t==='h'?hEdges:vEdges;if(!arr[e.r][e.c])applyMove(e)}});
+$('bgUpload').onchange=e=>{let f=e.target.files[0];if(!f)return;if(bgUrl)URL.revokeObjectURL(bgUrl);bgUrl=URL.createObjectURL(f);$('boardWrap').style.backgroundImage=`url("${bgUrl}")`};
+$('clearBg').onclick=()=>{$('boardWrap').style.backgroundImage='none';$('bgUpload').value='';if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=null}};
+let saved=localStorage.getItem(SESSION);if(saved&&accounts[saved]){current=saved;renderHome()}else show('authScreen');
+</script>
+</body></html>
